@@ -2,10 +2,11 @@ import json
 import os
 from datetime import datetime
 from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
 import tkinter as tk
 from tkinter import ttk, messagebox
-
-import requests
 
 
 APP_TITLE = "Currency Converter"
@@ -159,17 +160,20 @@ class CurrencyConverterApp:
 
         url = API_URL.format(
             api_key=api_key,
-            from_currency=from_currency,
-            to_currency=to_currency,
+            from_currency=quote(from_currency),
+            to_currency=quote(to_currency),
             amount=amount,
         )
 
         try:
-            response = requests.get(url, timeout=15)
-            response.raise_for_status()
-            data = response.json()
-        except requests.RequestException as exc:
-            messagebox.showerror("Сетевая ошибка", f"Не удалось получить курс: {exc}")
+            request = Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urlopen(request, timeout=15) as response:
+                data = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            messagebox.showerror("Сетевая ошибка", f"Не удалось получить курс: HTTP {exc.code}")
+            return
+        except URLError as exc:
+            messagebox.showerror("Сетевая ошибка", f"Не удалось получить курс: {exc.reason}")
             return
         except ValueError:
             messagebox.showerror("Ошибка", "Сервер вернул некорректный ответ.")
